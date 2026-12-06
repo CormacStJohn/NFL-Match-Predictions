@@ -223,12 +223,12 @@ def plot_wealth(data: pl.DataFrame, ax: plt.axis) -> None:
 def main() -> None:
     """
     Creates visualizations of a wealth simulation of a model
-    with training split equal to 0.8 and num epochs equal to
-    40 by using the create predictions_df, get_spread_profitability,
+    with training split equal to 0.9 and num epochs equal to
+    30 by using the create predictions_df, get_spread_profitability,
     get_total_profitability, and plot wealth functions. This
     visualization is saved as wealth_plots.png.
     """
-    predictions = create_predictions_df(training_split=0.8, num_epochs=40)
+    predictions = create_predictions_df(training_split=0.9, num_epochs=30)
 
     spread_df = get_spread_profitability(predictions)
     total_df = get_total_profitability(predictions)

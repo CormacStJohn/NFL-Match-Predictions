@@ -161,7 +161,7 @@ def visualize_overfitting() -> None:
 
     # Plotting the model's wealth after betting on training data
     # versus testing data
-    fig, ax = plt.subplots(5, 3, figsize=(15, 50))
+    fig, ax = plt.subplots(5, 3, figsize=(30, 50))
     for i in range(1, 6):
         j = i - 1
         for k, format in enumerate(["test", "train"]):
