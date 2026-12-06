@@ -76,7 +76,7 @@ class NFLGamePredictor(nn.Module):
 def train_model(data: pl.DataFrame, epochs: int = 100, batch_size: int = 32,
                 learning_rate: float = 0.001,
                 seed: int = 0,
-                device: str | torch.device = "cuda"
+                device: str | torch.device = DEVICE
                 ) -> tuple[NFLGamePredictor, list[float]]:
     """
     Trains an NFLGamePredictor on a DataFrame data with number of epochs equal

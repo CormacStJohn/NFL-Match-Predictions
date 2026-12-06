@@ -22,6 +22,7 @@ import math
 TOTAL_COLUMNS = ["total_line", "under_odds", "over_odds", "total", "predicted_total"]
 SPREAD_COLUMNS = ["spread_line", "away_spread_odds", "home_spread_odds",
                   "result", "predicted_diff"]
+RESULT_COLUMNS = ["away_score", "home_score", "away_moneyline", "home_moneyline", "predicted_result"]
 
 
 def create_predictions_df(training_split: float,
@@ -55,13 +56,14 @@ def create_predictions_df(training_split: float,
                                              epochs=num_epochs)
 
     test = torch.from_numpy(test_data.select(model.TRAINING_FEATURES)
-                            .to_numpy().astype(np.float32, copy=False))
+                            .to_numpy().astype(np.float32, copy=False)).to(device)
     with torch.inference_mode():
         values = trained_model(test).cpu().numpy()
 
     return test_data.with_columns(
         pl.Series(name="predicted_diff", values=values[:, 2]),
-        pl.Series(name="predicted_total", values=values[:, 3])
+        pl.Series(name="predicted_total", values=values[:, 3]),
+        pl.Series(name="predicted_result", values=(values[:, 1] >= values[:, 0]).astype(int))
     )
 
 
@@ -71,7 +73,7 @@ def get_total_profitability(data: pl.DataFrame) -> pl.DataFrame:
     create_predictions_df, and tests the profitability
     of the model's predictions of the total by implementing
     the following betting strategy:
-    the model starts with $1000 and bets $50 on every game
+    the model starts with $1000, and bets $50 on every game
     according to whether its predicted total is more or less
     than the total line. Its wealth is then modified according
     to the actual total value of the match. The function returns
@@ -116,7 +118,7 @@ def get_spread_profitability(data: pl.DataFrame) -> pl.DataFrame:
     create_predictions_df, and tests the profitability
     of the model's predictions of the spread
     by implementing the following betting strategy:
-    the model starts with $1000 and bets $50 on every game
+    the model starts with $1000, and bets $50 on every game
     according to whether its predicted spread is more or less
     than the spread line. Its wealth is then modified according
     to the actual spread of the match. The function returns
@@ -155,7 +157,55 @@ def get_spread_profitability(data: pl.DataFrame) -> pl.DataFrame:
     return data.with_columns(pl.Series(name="wealth", values=wealth, strict=False))
 
 
-def plot_wealth(data: pl.DataFrame, ax: plt.axis):
+def get_result_profitability(data: pl.DataFrame) -> pl.DataFrame:
+    """
+    Takes a DataFrame data that was generated using
+    create_predictions_df, and tests the profitability
+    of the model's predictions of the match result
+    by implementing the following betting strategy:
+    the model starts with $1000, and bets $50 on every game
+    according to whether it's predicted home score is greater
+    than or equal to its predicted away score. Its wealth is
+    then modified according to the actual match outcome and
+    the match's betting odds. If a match results in a tie,
+    the model's bet is refunded. The function returns a copy
+    of data with an additional column wealth, storing the
+    model's wealth after it has been updated according
+    to the row's outcome.
+    """
+
+    money = 1000
+    result_df = data[RESULT_COLUMNS]
+    wealth = []
+
+    for away_score, home_score, away_moneyline, home_moneyline, predicted_result in result_df.iter_rows():
+            if away_score == home_score:
+                wealth.append(money)
+                continue
+    
+            bet_home = bool(predicted_result)
+            won = (bet_home and home_score > away_score) or (
+                not bet_home and away_score < home_score
+            )
+            odds = home_moneyline if bet_home else away_moneyline
+    
+            if odds == 0:
+                raise ValueError("Betting odds cannot be zero.")
+    
+            if won:
+                if odds > 0:
+                    money += 50 * odds / 100
+                elif odds < 0:
+                    money += 50 * 100 / abs(odds)
+            else:
+                money -= 50
+    
+            wealth.append(money)
+    
+    return data.with_columns(pl.Series(name="wealth", values=wealth, strict=False))
+
+
+def plot_wealth(data: pl.DataFrame, ax: plt.axis) -> None:
     """
     Takes a DataFrame data with a column wealth as
     given in get_total_profitability or get_spread_profitability
@@ -170,7 +220,7 @@ def plot_wealth(data: pl.DataFrame, ax: plt.axis):
     ax.set_ylabel("Wealth")
 
 
-def main():
+def main() -> None:
     """
     Creates visualizations of a wealth simulation of a model
     with training split equal to 0.8 and num epochs equal to
@@ -182,12 +232,15 @@ def main():
 
     spread_df = get_spread_profitability(predictions)
     total_df = get_total_profitability(predictions)
+    result_df = get_result_profitability(predictions)
 
-    _, ax = plt.subplots(1, 2)
+    _, ax = plt.subplots(1, 3, figsize=(21,7))
     plot_wealth(spread_df, ax[0])
     plot_wealth(total_df, ax[1])
+    plot_wealth(result_df, ax[2])
     ax[0].set_title("Spread Wealth Over Time")
     ax[1].set_title("Total Wealth Over Time")
+    ax[2].set_title("Result Wealth Over Time")
     plt.savefig("wealth_plots.png", bbox_inches="tight")
 
 

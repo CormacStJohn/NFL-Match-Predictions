@@ -104,13 +104,13 @@ def visualize_overfitting() -> None:
     train_data = cleaned_rosters.slice(0, 1290)
     test_sample = cleaned_rosters.slice(1290, 100)
     test_features = torch.from_numpy(test_sample.select(model.TRAINING_FEATURES)
-                                     .to_numpy().astype(np.float32, copy=False))
+                                     .to_numpy().astype(np.float32, copy=False)).to(model.DEVICE)
     train_sample = train_data.slice(1190, 100)
     train_features = torch.from_numpy(train_sample.select(model.TRAINING_FEATURES)
-                                      .to_numpy().astype(np.float32, copy=False))
+                                      .to_numpy().astype(np.float32, copy=False)).to(model.DEVICE)
     betting_cols = ["total_line", "under_odds", "over_odds", "total",
                     "spread_line", "away_spread_odds", "home_spread_odds",
-                    "result"]
+                    "result", "away_score", "home_score", "away_moneyline", "home_moneyline"]
 
     # Initializing DataFrames that will store the models' wealth
     matches = [i for i in range(len(test_sample))]
@@ -126,6 +126,9 @@ def visualize_overfitting() -> None:
     # Simulating the betting strategies from model_profitability for
     # the five models described, and storing the models' wealth in
     # the training_wealth and test_wealth DataFrames
+
+    wealth = [test_wealth, train_wealth]
+
     for i in range(1, 6):
         predictor, _ = model.train_model(train_data, epochs=(i * 20),
                                          device=device)
@@ -134,67 +137,44 @@ def visualize_overfitting() -> None:
             test_values = predictor(test_features).cpu().numpy()
             train_values = predictor(train_features).cpu().numpy()
 
-        # Storing the model's wealth when it bets on test matches
-        test_betting_metrics = test_betting_metrics.with_columns(
-            pl.Series(name="predicted_diff", values=test_values[:, 2]),
-            pl.Series(name="predicted_total", values=test_values[:, 3])
-        )
-        total_wealth = model_profitability.\
-            get_total_profitability(test_betting_metrics)["wealth"]
-        spread_wealth = model_profitability.\
-            get_spread_profitability(test_betting_metrics)["wealth"]
-        test_wealth = test_wealth.with_columns(
-            pl.Series(total_wealth).alias(f"{i * 20}_epochs_total_wealth"),
-            pl.Series(spread_wealth).alias(f"{i * 20}_epochs_spread_wealth")
-        )
-
-        # Storing the model's wealth when its bets on training matches
-        train_betting_metrics = train_betting_metrics.with_columns(
-            pl.Series(name="predicted_diff", values=train_values[:, 2]),
-            pl.Series(name="predicted_total", values=train_values[:, 3])
-        )
-        total_wealth = model_profitability.\
-            get_total_profitability(train_betting_metrics)["wealth"]
-        spread_wealth = model_profitability.\
-            get_spread_profitability(train_betting_metrics)["wealth"]
-        train_wealth = train_wealth.with_columns(
-            pl.Series(total_wealth).alias(f"{i * 20}_epochs_total_wealth"),
-            pl.Series(spread_wealth).alias(f"{i * 20}_epochs_spread_wealth")
-        )
+        betting_metrics = [test_betting_metrics, train_betting_metrics]
+        values = [test_values, train_values]
+        for j in range(2):
+            # Storing the model's wealth when it bets on training and test matches
+            betting_metrics[j] = betting_metrics[j].with_columns(
+                pl.Series(name="predicted_diff", values=values[j][:, 2]),
+                pl.Series(name="predicted_total", values=values[j][:, 3]),
+                pl.Series(name="predicted_result", 
+                        values=(values[j][:, 1] >= values[j][:, 0]).astype(int))
+            )
+            total_wealth = model_profitability.\
+                get_total_profitability(betting_metrics[j])["wealth"]
+            spread_wealth = model_profitability.\
+                get_spread_profitability(betting_metrics[j])["wealth"]
+            result_wealth = model_profitability.\
+                get_result_profitability(betting_metrics[j])["wealth"]
+            wealth[j] = wealth[j].with_columns(
+                pl.Series(total_wealth).alias(f"{i * 20}_epochs_total_wealth"),
+                pl.Series(spread_wealth).alias(f"{i * 20}_epochs_spread_wealth"),
+                pl.Series(result_wealth).alias(f"{i * 20}_epochs_result_wealth")
+            )
 
     # Plotting the model's wealth after betting on training data
     # versus testing data
-    fig, ax = plt.subplots(5, 2, figsize=(10, 50))
+    fig, ax = plt.subplots(5, 3, figsize=(15, 50))
     for i in range(1, 6):
         j = i - 1
-
-        # Plotting total wealth
-        sns.lineplot(x="match",
-                     y=f"{i * 20}_epochs_total_wealth",
-                     data=train_wealth.to_pandas(), ax=ax[j][0],
-                     label="train wealth")
-        sns.lineplot(x="match",
-                     y=f"{i * 20}_epochs_total_wealth",
-                     data=test_wealth.to_pandas(), ax=ax[j][0],
-                     label="test wealth")
-        ax[j][0].set_xlabel("Match Number")
-        ax[j][0].set_ylabel(f"{i * 20} Epochs Total Wealth")
-        ax[j][0].set_title(f"Total Wealth Comparison for {i * 20} Epochs")
-        ax[j][0].legend()
-
-        # Plotting spread wealth
-        sns.lineplot(x="match",
-                     y=f"{i * 20}_epochs_spread_wealth",
-                     data=train_wealth.to_pandas(), ax=ax[j][1],
-                     label="train wealth")
-        sns.lineplot(x="match",
-                     y=f"{i * 20}_epochs_spread_wealth",
-                     data=test_wealth.to_pandas(), ax=ax[j][1],
-                     label="test wealth")
-        ax[j][1].set_xlabel("Match Number")
-        ax[j][1].set_ylabel(f"{i * 20} Epochs Spread Wealth")
-        ax[j][1].set_title(f"Spread Wealth Comparison for {i * 20} Epochs")
-        ax[j][1].legend()
+        for k, format in enumerate(["test", "train"]):
+            for l, metric in enumerate(["total", "spread", "result"]):
+                capital_metric = metric[0].upper() + metric[1:]
+                sns.lineplot(x="match",
+                            y=f"{i * 20}_epochs_{metric}_wealth",
+                            data=wealth[k].to_pandas(), ax=ax[j][l],
+                            label=f"{format} wealth")
+                ax[j][l].set_xlabel("Match Number")
+                ax[j][l].set_ylabel(f"{i * 20} Epochs {capital_metric} Wealth")
+                ax[j][l].set_title(f"{capital_metric} Wealth Comparison for {i * 20} Epochs")
+                ax[j][l].legend()
 
     plt.savefig("model_fitting.png", bbox_inches="tight")
 
