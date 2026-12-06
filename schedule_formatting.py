@@ -159,9 +159,6 @@ def get_all_schedules() -> pl.DataFrame:
         return pl.read_csv("schedules.csv")
     except FileNotFoundError:
         data = data_cleaning.make_schedules(model.TRAINING_SEASONS)
-        h_cols = data[R_COLS].to_struct().map_elements(lambda x: add_roster(x, True)).alias("h")
-        a_cols = data[R_COLS].to_struct().map_elements(lambda x: add_roster(x, False)).alias("a")
-
-        df = data.with_columns(h_cols, a_cols).unnest(["h", "a"])
+        df = add_home_and_away(data)
         df.write_csv("schedules.csv")
         return df
