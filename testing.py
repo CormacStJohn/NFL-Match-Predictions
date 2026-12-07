@@ -171,9 +171,9 @@ def visualize_overfitting() -> None:
                             y=f"{i * 20}_epochs_{metric}_wealth",
                             data=wealth[k].to_pandas(), ax=ax[j][l],
                             label=f"{format} wealth")
-                ax[j][l].set_xlabel("Match Number")
-                ax[j][l].set_ylabel(f"{i * 20} Epochs {capital_metric} Wealth")
-                ax[j][l].set_title(f"{capital_metric} Wealth Comparison for {i * 20} Epochs")
+                ax[j][l].set_xlabel("Match Number", fontsize=16)
+                ax[j][l].set_ylabel(f"{i * 20} Epochs {capital_metric} Wealth", fontsize=16)
+                ax[j][l].set_title(f"{capital_metric} Wealth Comparison for {i * 20} Epochs", fontsize=20)
                 ax[j][l].legend()
 
     plt.savefig("model_fitting.png", bbox_inches="tight")

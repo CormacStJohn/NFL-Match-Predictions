@@ -92,7 +92,7 @@ def create_importance_plot(data: pl.DataFrame, label: str, ax: Axes) -> None:
     ax.set_xlabel("Features")
     ax.tick_params(axis="x", labelrotation=90)
     ax.set_ylabel("Importance")
-    ax.set_title(f"Importance of Features in Predicting {label.upper()}")
+    ax.set_title(f"Importance of Features in Predicting {label.upper()}", fontsize=18)
 
 
 def main():
