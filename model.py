@@ -37,6 +37,11 @@ class NFLGamePredictor(nn.Module):
     features specified in TRAINING_FEATURES.
     """
 
+    feature_mean: torch.Tensor
+    feature_scale: torch.Tensor
+    target_mean: torch.Tensor
+    target_scale: torch.Tensor
+
     def __init__(self, feature_mean: torch.Tensor, feature_scale: torch.Tensor,
                  target_mean: torch.Tensor, target_scale: torch.Tensor) -> None:
         """

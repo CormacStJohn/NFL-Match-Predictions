@@ -18,6 +18,7 @@ import torch
 import matplotlib.pyplot as plt
 import numpy as np
 import math
+from matplotlib.axes import Axes
 
 
 def create_importance_df(training_split: float,
@@ -79,7 +80,7 @@ def create_importance_df(training_split: float,
     return importance_df
 
 
-def create_importance_plot(data: pl.DataFrame, label: str, ax: plt.axes) -> None:
+def create_importance_plot(data: pl.DataFrame, label: str, ax: Axes) -> None:
     """
     Takes a DataFrame of importance, a string label, and a plt.axes ax and
     creates a seaborn barplot of the importance of each feature in predicting

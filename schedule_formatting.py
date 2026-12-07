@@ -33,7 +33,7 @@ R_COLS = ["home_team", "away_team",
           "year", "month", "day", "week", "season"]
 
 
-def add_roster(game: pl.DataFrame, home: bool) -> dict[int]:
+def add_roster(game: pl.DataFrame, home: bool) -> dict[str, int]:
     """
     Takes a DataFrame game given by a row in the schedules
     DataFrame and a boolean home (true for home team, false

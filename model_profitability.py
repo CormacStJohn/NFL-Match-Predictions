@@ -14,6 +14,7 @@ import polars as pl
 import seaborn as sns
 import torch
 import matplotlib.pyplot as plt
+from matplotlib.axes import Axes
 import numpy as np
 import math
 
@@ -22,7 +23,9 @@ import math
 TOTAL_COLUMNS = ["total_line", "under_odds", "over_odds", "total", "predicted_total"]
 SPREAD_COLUMNS = ["spread_line", "away_spread_odds", "home_spread_odds",
                   "result", "predicted_diff"]
-RESULT_COLUMNS = ["away_score", "home_score", "away_moneyline", "home_moneyline", "predicted_result"]
+RESULT_COLUMNS = ["away_score", "home_score",
+                  "away_moneyline", "home_moneyline",
+                  "predicted_result"]
 
 
 def create_predictions_df(training_split: float,
@@ -178,34 +181,35 @@ def get_result_profitability(data: pl.DataFrame) -> pl.DataFrame:
     result_df = data[RESULT_COLUMNS]
     wealth = []
 
-    for away_score, home_score, away_moneyline, home_moneyline, predicted_result in result_df.iter_rows():
-            if away_score == home_score:
-                wealth.append(money)
-                continue
-    
-            bet_home = bool(predicted_result)
-            won = (bet_home and home_score > away_score) or (
-                not bet_home and away_score < home_score
-            )
-            odds = home_moneyline if bet_home else away_moneyline
-    
-            if odds == 0:
-                raise ValueError("Betting odds cannot be zero.")
-    
-            if won:
-                if odds > 0:
-                    money += 50 * odds / 100
-                elif odds < 0:
-                    money += 50 * 100 / abs(odds)
-            else:
-                money -= 50
-    
+    for (away_score, home_score, away_moneyline,
+         home_moneyline, predicted_result) in result_df.iter_rows():
+        if away_score == home_score:
             wealth.append(money)
-    
+            continue
+
+        bet_home = bool(predicted_result)
+        won = (bet_home and home_score > away_score) or (
+            not bet_home and away_score < home_score
+        )
+        odds = home_moneyline if bet_home else away_moneyline
+
+        if odds == 0:
+            raise ValueError("Betting odds cannot be zero.")
+
+        if won:
+            if odds > 0:
+                money += 50 * odds / 100
+            elif odds < 0:
+                money += 50 * 100 / abs(odds)
+        else:
+            money -= 50
+
+        wealth.append(money)
+
     return data.with_columns(pl.Series(name="wealth", values=wealth, strict=False))
 
 
-def plot_wealth(data: pl.DataFrame, ax: plt.axis) -> None:
+def plot_wealth(data: pl.DataFrame, ax: Axes) -> None:
     """
     Takes a DataFrame data with a column wealth as
     given in get_total_profitability or get_spread_profitability
@@ -234,7 +238,7 @@ def main() -> None:
     total_df = get_total_profitability(predictions)
     result_df = get_result_profitability(predictions)
 
-    _, ax = plt.subplots(1, 3, figsize=(21,7))
+    _, ax = plt.subplots(1, 3, figsize=(21, 7))
     plot_wealth(spread_df, ax[0])
     plot_wealth(total_df, ax[1])
     plot_wealth(result_df, ax[2])
