@@ -40,7 +40,7 @@ def test_schedule_formatting() -> None:
 
     schedule_h_and_a = sf.add_home_and_away(schedule)
 
-    # Stores all training features
+    # Stores all training features that are added by add_home_and_away()
     training_features2 = set(model.TRAINING_FEATURES[5:])
 
     assert (set(schedule_h_and_a.columns) & training_features2)\
@@ -49,7 +49,7 @@ def test_schedule_formatting() -> None:
 
     seasons = set(model.TRAINING_SEASONS)
     all_schedules = sf.get_all_schedules()
-    assert set(all_schedules["season"].unique().to_list()) & seasons == seasons
+    assert set(all_schedules["season"].unique()) & seasons == seasons
     print("get_all_schedules tests passed!")
 
     print("schedule_formatting tests passed!")
@@ -71,20 +71,20 @@ def test_data_cleaning() -> None:
              "away_coach", "home_coach"])
     schedules_added_columns = set(["year", "month", "day"])
     assert schedules_popped_columns & set(schedules.columns) == set()
-    assert len(schedules_added_columns & set(schedules.columns)) == 3
+    assert schedules_added_columns & set(schedules.columns) == schedules_added_columns
     print("make_schedules tests passed!")
 
     rankings = data_cleaning.make_rankings()
     rankings_popped_columns = set(["scrape_date", "pos"])
     rankings_added_columns = set(["year", "month", "day"])
     assert rankings_popped_columns & set(rankings.columns) == set()
-    assert len(rankings_added_columns & set(rankings.columns)) == 3
+    assert rankings_added_columns & set(rankings.columns) == rankings_added_columns
     print("make_rankings tests passed!")
 
     test_data = sf.add_home_and_away(
         data_cleaning.make_schedules(2020).slice(0, 1))
     test_data = data_cleaning.clean_for_training(test_data)
-    assert (set(test_data.columns) & set("location")) == set()
+    assert "location" not in test_data.columns
     assert test_data.null_count().sum_horizontal().item() == 0
     print("clean_for_training tests passed!")
 
@@ -94,9 +94,9 @@ def test_data_cleaning() -> None:
 def visualize_overfitting() -> None:
     """
     Creates visualizations comparing an NflGamePredictor's
-    profitability on 100 matches of training and testing data
-    when the model is trained using 20, 40, 60, 80, and 100 epochs.
-    The plots are saved to a file named model_fitting.png.
+    profitability on 100 matches of training data against 100 matches
+    of testing data, when the model is trained using 20, 40, 60, 80,
+    and 100 epochs. The plots are saved to a file named model_fitting.png.
     """
 
     rosters = sf.get_all_schedules()
@@ -123,8 +123,8 @@ def visualize_overfitting() -> None:
     test_betting_metrics = test_sample[betting_cols].clone()
     train_betting_metrics = train_sample[betting_cols].clone()
 
-    # Simulating the betting strategies from model_profitability for
-    # the five models described, and storing the models' wealth in
+    # Simulating the betting strategies visualized in model_profitability
+    # for the five models described, and storing the models' wealth in
     # the training_wealth and test_wealth DataFrames
 
     wealth = [test_wealth, train_wealth]
@@ -144,8 +144,8 @@ def visualize_overfitting() -> None:
             betting_metrics[j] = betting_metrics[j].with_columns(
                 pl.Series(name="predicted_diff", values=values[j][:, 2]),
                 pl.Series(name="predicted_total", values=values[j][:, 3]),
-                pl.Series(name="predicted_result", 
-                        values=(values[j][:, 1] >= values[j][:, 0]).astype(int))
+                pl.Series(name="predicted_result",
+                          values=(values[j][:, 1] >= values[j][:, 0]).astype(int))
             )
             total_wealth = model_profitability.\
                 get_total_profitability(betting_metrics[j])["wealth"]
@@ -159,22 +159,24 @@ def visualize_overfitting() -> None:
                 pl.Series(result_wealth).alias(f"{i * 20}_epochs_result_wealth")
             )
 
-    # Plotting the model's wealth after betting on training data
-    # versus testing data
+    # Creating plots that compare a model's wealth when betting
+    # on training data to its wealth when betting on testing
+    # data.
     fig, ax = plt.subplots(5, 3, figsize=(30, 50))
     for i in range(1, 6):
         j = i - 1
         for k, format in enumerate(["test", "train"]):
-            for l, metric in enumerate(["total", "spread", "result"]):
+            for n, metric in enumerate(["total", "spread", "result"]):
                 capital_metric = metric[0].upper() + metric[1:]
                 sns.lineplot(x="match",
-                            y=f"{i * 20}_epochs_{metric}_wealth",
-                            data=wealth[k].to_pandas(), ax=ax[j][l],
-                            label=f"{format} wealth")
-                ax[j][l].set_xlabel("Match Number", fontsize=16)
-                ax[j][l].set_ylabel(f"{i * 20} Epochs {capital_metric} Wealth", fontsize=16)
-                ax[j][l].set_title(f"{capital_metric} Wealth Comparison for {i * 20} Epochs", fontsize=20)
-                ax[j][l].legend()
+                             y=f"{i * 20}_epochs_{metric}_wealth",
+                             data=wealth[k].to_pandas(), ax=ax[j][n],
+                             label=f"{format} wealth")
+                ax[j][n].set_xlabel("Match Number", fontsize=16)
+                ax[j][n].set_ylabel(f"{i * 20} Epochs {capital_metric} Wealth", fontsize=16)
+                ax[j][n].set_title(f"{capital_metric} Wealth Comparison for {i * 20} Epochs",
+                                   fontsize=20)
+                ax[j][n].legend()
 
     plt.savefig("model_fitting.png", bbox_inches="tight")
 

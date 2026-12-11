@@ -58,10 +58,10 @@ def create_predictions_df(training_split: float,
                                              device=device,
                                              epochs=num_epochs)
 
-    test = torch.from_numpy(test_data.select(model.TRAINING_FEATURES)
-                            .to_numpy().astype(np.float32, copy=False)).to(device)
+    test_features = torch.from_numpy(test_data.select(model.TRAINING_FEATURES)
+                                     .to_numpy().astype(np.float32, copy=False)).to(device)
     with torch.inference_mode():
-        values = trained_model(test).cpu().numpy()
+        values = trained_model(test_features).cpu().numpy()
 
     return test_data.with_columns(
         pl.Series(name="predicted_diff", values=values[:, 2]),
@@ -86,7 +86,7 @@ def get_total_profitability(data: pl.DataFrame) -> pl.DataFrame:
     """
     money = 1000
     total_df = data[TOTAL_COLUMNS]
-    wealth = []
+    wealth: list[float] = []
 
     for total_line, under_odds, over_odds, total, predicted_total in total_df.iter_rows():
         if total == total_line:
@@ -131,7 +131,7 @@ def get_spread_profitability(data: pl.DataFrame) -> pl.DataFrame:
     """
     money = 1000
     spread_df = data[SPREAD_COLUMNS]
-    wealth = []
+    wealth: list[float] = []
 
     for spread_line, away_odds, home_odds, result, predicted_diff in spread_df.iter_rows():
         if result == spread_line:
@@ -179,7 +179,7 @@ def get_result_profitability(data: pl.DataFrame) -> pl.DataFrame:
 
     money = 1000
     result_df = data[RESULT_COLUMNS]
-    wealth = []
+    wealth: list[float] = []
 
     for (away_score, home_score, away_moneyline,
          home_moneyline, predicted_result) in result_df.iter_rows():

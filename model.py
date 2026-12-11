@@ -131,7 +131,7 @@ def train_model(data: pl.DataFrame, epochs: int = 100, batch_size: int = 32,
     loss_function = nn.MSELoss()
     normalized_targets = (targets - target_mean) / target_scale
     generator = torch.Generator(device=device).manual_seed(seed)
-    losses = []
+    losses: list[float] = []
 
     predictor.train()
     for _ in range(epochs):

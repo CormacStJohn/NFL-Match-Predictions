@@ -95,7 +95,7 @@ def create_importance_plot(data: pl.DataFrame, label: str, ax: Axes) -> None:
     ax.set_title(f"Importance of Features in Predicting {label.upper()}", fontsize=18)
 
 
-def main():
+def main() -> None:
     """
     Creates a DataFrame using create_importance_df
     and creates seaborn plots of each training label

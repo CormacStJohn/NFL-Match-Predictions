@@ -52,7 +52,7 @@ def add_roster(game: pl.DataFrame, home: bool) -> dict[str, int]:
     weekly_rosters = nfl.load_rosters_weekly(seasons=True)
     rankings = data_cleaning.make_rankings()
 
-    output = {}
+    output: dict[str, int] = {}
     is_home = "home" if home else "away"
     if home:
         team = game["home_team"]
